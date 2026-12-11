@@ -35,7 +35,7 @@ private final class MenuProbe: NSObject {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let awake = AwakeController()
     private let updates = UpdateController()
-    private let loginItem = LoginItemController()
+    private lazy var loginItem = LoginItemController()
     private let runtimeStatus = RuntimeStatus()
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
@@ -176,7 +176,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshMenu() {
-        refreshLoginItem(loginItem.status)
+        // Layout checks use synthetic states without contacting login services in CI.
+        refreshLoginItem(CommandLine.arguments.contains("--smoke-test") ? .notRegistered : loginItem.status)
         toggle.state = awake.enabled ? .on : .off
         dimRow.state = awake.dimWhileIdle ? .on : .off
         batteryRow.state = awake.allowOnBattery ? .on : .off

@@ -208,6 +208,7 @@ verifies visible row geometry, update labels and the version row, and checks
 all setup states and the drag helper
 in light and dark appearances. It exits without requesting permission, starting monitoring, changing
 brightness or writing runtime preferences.
+Login startup states are simulated in this mode without contacting macOS login services.
 `--preview-menu` opens the menu for manual visual inspection without monitoring.
 `--status` queries the already running app over a read-only local notification
 exchange, reporting its own permission state, power policy, dimming recovery count
