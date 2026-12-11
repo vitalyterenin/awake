@@ -2,6 +2,7 @@ import AppKit
 import AwakeRuntime
 import ApplicationServices
 import AwakeCore
+import ServiceManagement
 
 #if !arch(arm64)
 #error("Awake supports Apple Silicon (arm64) only.")
@@ -34,6 +35,7 @@ private final class MenuProbe: NSObject {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let awake = AwakeController()
     private let updates = UpdateController()
+    private lazy var loginItem = LoginItemController()
     private let runtimeStatus = RuntimeStatus()
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
@@ -48,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var motionRow: NSMenuItem!
     private var dimRow: NSMenuItem!
     private var batteryRow: NSMenuItem!
+    private var loginRow: NSMenuItem!
+    private var loginApprovalRow: NSMenuItem!
     private var setup: PermissionSetupWindow?
     private let permissionDrag = PermissionDragPanel()
     private var runtimeStarted = false
@@ -83,6 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dimRow = row("Dim display while idle", #selector(toggleDimming))
         batteryRow = row("Allow on battery power", #selector(toggleBattery))
         menu.addItem(.separator())
+        loginRow = row("Launch at Login", #selector(toggleLoginItem))
+        loginApprovalRow = row("Allow Awake in Login Items…", #selector(openLoginItems))
+        refreshLoginItem(.notRegistered)
+        menu.addItem(.separator())
         let updateItem = row("Updates")
         updateItem.isEnabled = true
         let updateMenu = NSMenu()
@@ -113,6 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   checkUpdates.action == #selector(checkForUpdates),
                   motionRow.title == "Move cursor while idle",
                   motionRow.action == #selector(toggleCursorMotion),
+                  loginRow.title == "Launch at Login",
+                  loginRow.action == #selector(toggleLoginItem),
                   versionItem.action == nil, !versionItem.isEnabled else { exit(1) }
             DispatchQueue.main.async { self.verifyVisibleMenus() }
             return
@@ -157,6 +167,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
+    private func refreshLoginItem(_ status: SMAppService.Status) {
+        switch status {
+        case .enabled: loginRow.state = .on
+        case .requiresApproval: loginRow.state = .mixed
+        default: loginRow.state = .off
+        }
+        loginApprovalRow.isHidden = status != .requiresApproval
+    }
+
     private func refreshMenu() {
         toggle.state = awake.enabled ? .on : .off
         dimRow.state = awake.dimWhileIdle ? .on : .off
@@ -195,7 +214,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         automaticInstalls.state = updates.automaticallyInstalls ? .on : .off
     }
 
-    func menuWillOpen(_ menu: NSMenu) { refreshMenu() }
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshMenu()
+        if menu === self.menu { refreshLoginItem(loginItem.status) }
+    }
 
     private func verifyVisibleMenus() {
         guard let button = statusItem.button, let window = button.window else { exit(1) }
@@ -204,8 +226,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let previousStatus = statusRow.title
         menu.delegate = nil
         statusRow.title = "Keeping awake · some displays unavailable"
-        defer { statusRow.title = previousStatus; menu.delegate = self }
-        for visible in [menu, delayRow.submenu!, checkUpdates.menu!] {
+        defer { statusRow.title = previousStatus; refreshMenu(); menu.delegate = self }
+        let presentations: [(NSMenu, SMAppService.Status)] = [
+            (menu, .notRegistered), (menu, .enabled), (menu, .requiresApproval),
+            (delayRow.submenu!, .notRegistered), (checkUpdates.menu!, .notRegistered)
+        ]
+        for (visible, loginStatus) in presentations {
+            refreshLoginItem(loginStatus)
+            let expectedState: NSControl.StateValue = loginStatus == .enabled ? .on
+                : (loginStatus == .requiresApproval ? .mixed : .off)
+            guard loginRow.state == expectedState,
+                  loginApprovalRow.isHidden == (loginStatus != .requiresApproval) else { exit(1) }
             let probe = MenuProbe(menu: visible)
             let timer = Timer(timeInterval: 0.25, target: probe,
                               selector: #selector(MenuProbe.inspect), userInfo: nil, repeats: false)
@@ -269,6 +300,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleDimming() { awake.setDimWhileIdle(!awake.dimWhileIdle) }
     @objc private func toggleCursorMotion() { awake.setMoveCursorWhileIdle(!awake.moveCursorWhileIdle) }
     @objc private func toggleBattery() { awake.setAllowOnBattery(!awake.allowOnBattery) }
+    @objc private func toggleLoginItem() {
+        defer { refreshLoginItem(loginItem.status); refreshMenu() }
+        do {
+            try loginItem.setEnabled(!loginItem.isRegistered)
+            if loginItem.status == .requiresApproval { openLoginItems() }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t change launch at login"
+            alert.informativeText = "Change Awake in Login Items settings."
+            alert.addButton(withTitle: "Open Login Items…")
+            alert.addButton(withTitle: "Cancel")
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn { openLoginItems() }
+        }
+    }
+    @objc private func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
     @objc private func selectDelay(_ sender: NSMenuItem) {
         guard let delay = MotionDelay(rawValue: sender.tag) else { return }
         awake.setMotionDelay(delay)

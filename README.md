@@ -49,11 +49,17 @@ Open the coffee cup in the menu bar:
 | **Start cursor motion after** / **Start dimming after** | Choose **1 minute** or **5 minutes**; default 5. Changing it starts a fresh countdown. |
 | **Dim display while idle** | Off by default. Dim supported displays after the idle delay, with or without cursor motion. |
 | **Allow on battery power** | Off by default. Enable to keep Awake running on battery. |
+| **Launch at Login** | Off by default. Start Awake when you sign in to macOS. |
 
 These choices persist between launches. The menu shows whether Awake is keeping
 the Mac awake, counting down, moving the cursor or paused. All interface controls,
 menus, setup/help dialogs and About panel use standard AppKit components and system
 styling.
+
+**Launch at Login** uses the macOS login-item service. Its checkmark reflects the
+current system setting. A dash means approval is required; choose **Allow Awake
+in Login Items…** to open System Settings. Turn the option off to remove the login
+item. Quitting Awake leaves this preference unchanged.
 
 Cursor motion follows the display refresh rate on macOS 14+, with a 60 Hz fallback
 on macOS 13. The circle has a fixed 12-point radius and takes four seconds per turn.
@@ -84,7 +90,7 @@ While enabled with permission, working activity detection and an allowed power
 source, Awake prevents idle display and system sleep, including during the countdown.
 Choosing Sleep, closing the lid or a low battery can still put the Mac to sleep.
 Awake pauses during locked or inactive sessions and restarts the countdown on return.
-It does not change sleep settings, disable screen locking or start at login.
+It does not change sleep settings or disable screen locking.
 
 ## Updates and removal
 
