@@ -10,7 +10,7 @@ Product usage is in the
 Awake is an Apple Silicon macOS 13+ menu bar application. It prevents idle sleep
 while its runtime gates permit operation, optionally moving the cursor after
 one or five minutes of inactivity. Native display dimming and operation on battery are
-independent opt-ins. It does not implement login startup, click/type automation,
+independent opt-ins. Login startup is a separate opt-in. It does not implement click/type automation,
 input recording, telemetry, or a replacement for system sleep and locking policy.
 
 The interface is AppKit. SwiftPM builds the `Awake` executable, the deterministic
@@ -35,6 +35,7 @@ library; packaging also invokes macOS tools and pinned Sparkle command-line tool
 | `AwakeRuntime/CursorAnimationClock` | macOS 14+ screen display link, otherwise a 60 Hz timer. |
 | `PermissionSetupWindow`, `PermissionDragPanel` | Native setup/recovery windows and file drag helper that accompanies System Settings. |
 | `UpdateController` | Sparkle initialization, update checks and saved automatic-update options. |
+| `AwakeRuntime/LoginItemController` | Explicit registration/removal of the main app as a macOS login item, with live system status. |
 | `RuntimeStatus` | Read-only request/reply diagnostics over distributed notifications. |
 | `AwakeRuntime/LaunchIdentity` | Establishes the app's own process responsibility before UI and permission checks. |
 
@@ -150,6 +151,13 @@ The **Updates** submenu reads Sparkle's current state when opened. Automatic
 installation is unavailable while automatic checks are off, and Sparkle retains
 the saved choice. Manual checks depend on updater readiness. The read-only
 version row displays the running bundle's marketing version.
+
+macOS owns the **Launch at Login** preference through `SMAppService.mainApp`.
+Constructing the controller or starting Awake never registers a login item.
+Only the menu action registers or unregisters it. The menu reads live status on
+each opening: enabled is checked, pending approval is mixed with a Settings action,
+and unregistered/unavailable is unchecked. Failed changes leave system state as
+the source of truth. No duplicate UserDefaults preference or helper is used.
 
 ## Launch identity
 

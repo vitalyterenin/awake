@@ -202,7 +202,8 @@ update test; it must not silently replace this certificate.
 ## Runtime checks
 
 The built app accepts `--diagnostics` without starting the UI, input tap or motion.
-`--smoke-test` opens the main menu, motion-delay submenu and Updates submenu,
+`--smoke-test` opens the main menu with login startup off, enabled and awaiting
+approval, plus the motion-delay submenu and Updates submenu,
 verifies visible row geometry, update labels and the version row, and checks
 all setup states and the drag helper
 in light and dark appearances. It exits without requesting permission, starting monitoring, changing
