@@ -89,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         loginRow = row("Launch at Login", #selector(toggleLoginItem))
         loginApprovalRow = row("Allow Awake in Login Items…", #selector(openLoginItems))
+        refreshLoginItem(.notRegistered)
         menu.addItem(.separator())
         let updateItem = row("Updates")
         updateItem.isEnabled = true
@@ -176,8 +177,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshMenu() {
-        // Layout checks use synthetic states without contacting login services in CI.
-        refreshLoginItem(CommandLine.arguments.contains("--smoke-test") ? .notRegistered : loginItem.status)
         toggle.state = awake.enabled ? .on : .off
         dimRow.state = awake.dimWhileIdle ? .on : .off
         batteryRow.state = awake.allowOnBattery ? .on : .off
@@ -215,7 +214,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         automaticInstalls.state = updates.automaticallyInstalls ? .on : .off
     }
 
-    func menuWillOpen(_ menu: NSMenu) { refreshMenu() }
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshMenu()
+        if menu === self.menu { refreshLoginItem(loginItem.status) }
+    }
 
     private func verifyVisibleMenus() {
         guard let button = statusItem.button, let window = button.window else { exit(1) }
@@ -299,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleCursorMotion() { awake.setMoveCursorWhileIdle(!awake.moveCursorWhileIdle) }
     @objc private func toggleBattery() { awake.setAllowOnBattery(!awake.allowOnBattery) }
     @objc private func toggleLoginItem() {
-        defer { refreshMenu() }
+        defer { refreshLoginItem(loginItem.status); refreshMenu() }
         do {
             try loginItem.setEnabled(!loginItem.isRegistered)
             if loginItem.status == .requiresApproval { openLoginItems() }

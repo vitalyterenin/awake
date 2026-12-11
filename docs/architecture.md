@@ -158,6 +158,8 @@ Only the menu action registers or unregisters it. The menu reads live status on
 each opening: enabled is checked, pending approval is mixed with a Settings action,
 and unregistered/unavailable is unchecked. Failed changes leave system state as
 the source of truth. No duplicate UserDefaults preference or helper is used.
+Login services are queried only when opening the main menu or changing this
+option, not during application startup or runtime heartbeat updates.
 
 ## Launch identity
 
